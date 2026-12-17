@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конструктор стиля</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: мастерская, где из чужих сайтов собирают свой; спокойно, по делу.
+   IDEA: веер колеровки — каждый сайт лежит как образец цвета, шрифта и приёма.
+   PICTURE: обложка карточки — скрин сайта или его палитра полосами в настоящих долях.
+   COLOUR and TYPE: бумага 60 / чернила 28 / сигнальный оранжево-красный 8 / серый 4; Unbounded + Golos Text, моно только для hex.
+   LAYOUT: шапка-манифест, липкая панель фильтров, секции по приёмам с лентами карточек, нижняя полоса подборки. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#F1ECE2,#141310);--card:light-dark(#FBF8F2,#1D1B17);--ink:light-dark(#17150F,#EEE8DC);
+ --mut:light-dark(#6F695E,#A49D90);--line:light-dark(#DDD5C6,#2E2B25);--sig:#FF4A1C;--sig-ink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3{font-family:Unbounded,"Golos Text",sans-serif;margin:0;line-height:1.05;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1440px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.loadmore{display:block;margin:32px auto 8px;min-height:48px;padding:0 28px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;cursor:pointer}.loadmore:hover{background:rgba(127,127,127,.12)}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
+.hero h1{font-size:clamp(40px,7vw,104px);font-weight:900;letter-spacing:-.02em}
+.hero h1 span{color:var(--sig)}
+.lead{font-size:18px;max-width:52ch;margin:18px 0 0;color:var(--mut)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.steps b{font-family:Unbounded;font-size:22px;color:var(--sig)}
+.steps strong{display:block}
+.steps span{color:var(--mut)}
+.fan{display:flex;gap:6px;margin-top:26px;height:64px}
+.fan i{flex:1;border-radius:10px 10px 4px 4px;transform-origin:bottom center}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:22px;font-size:15px;color:var(--mut)}
+.stats b{font-family:Unbounded;font-size:26px;color:var(--ink);margin-right:6px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+</style>
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Конструктор <span>стиля</span></h1>
+   <p class="lead">Модель повторяет то, что ей показали. Здесь лучшие сайты Awwwards и Тильды разобраны на роли: у одного берёшь шрифт, у другого движение, у третьего палитру, у четвёртого то, как написаны тексты. Из подборки собирается промпт, по которому Claude делает твой сайт.</p>
+   <div class="stats" id="stats"></div>
+  </div>
+  <div>
+   <ol class="steps">
+    <li><b>1</b><div><strong>Найди своё</strong><span>Фильтр по нише или по приёму. Открой сайт и посмотри глазами: что не цепляет, не бери.</span></div></li>
+    <li><b>2</b><div><strong>Жми «Взять»</strong><span>Хватит пяти-шести рефов, дальше получается каша.</span></div></li>
+    <li><b>3</b><div><strong>Собери промпт</strong><span>Кнопка внизу соберёт текст: рефы с ролями, одно ведущее движение, палитру с долями, которые можно двигать, правила текста и числа.</span></div></li>
+   </ol>
+   <div class="fan" aria-hidden="true" id="fan"></div>
+  </div>
+ </div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-block:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(5vw,16px)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:38px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar select,.bar input{min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--card);padding:0 16px;font-size:16px}
+.bar input{flex:1 1 220px}
+.count{margin-left:auto;color:var(--mut);font-size:14px;white-space:nowrap}
+@media(max-width:600px){.bar{position:static}.seg{overflow-x:auto;max-width:100%}.count{margin-left:0}}
+</style>
+<nav class="bar" aria-label="Фильтры">
+ <div class="wrap">
+  <div class="seg" role="group" aria-label="Вид"><button data-view="tech" aria-pressed="true">По приёмам</button><button data-view="all" aria-pressed="false">Все сайты</button></div>
+  <div class="seg" role="group" aria-label="Источник"><button data-src="" aria-pressed="true">Все</button><button data-src="a" aria-pressed="false">Awwwards</button><button data-src="t" aria-pressed="false">Тильда</button><button data-src="m" aria-pressed="false">С движением</button><button data-src="r" aria-pressed="false">Ручные разборы</button></div>
+  <select id="niche" aria-label="Ниша"><option value="">Любая ниша</option></select>
+  <input id="q" type="search" placeholder="Поиск: ниша, приём, название" aria-label="Поиск">
+  <span class="count" id="count"></span>
+ </div>
+</nav>
+
+<style>
+main{padding-top:8px}
+.grp{font-family:Unbounded;font-size:13px;font-weight:500;color:var(--mut);margin:44px 0 0;padding-top:14px;border-top:2px solid var(--ink)}
+.tsec{padding:26px 0 8px}
+.thead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px 28px;align-items:baseline;margin-bottom:16px}
+.thead h2{font-size:clamp(24px,3vw,34px);font-weight:700}
+.thead p{margin:0;color:var(--mut)}
+.thead p b{color:var(--ink);font-weight:500}
+.nums{grid-column:1/-1;font:13px/1.5 "JetBrains Mono",monospace;color:var(--sig)}
+.n{font-size:14px;color:var(--mut);white-space:nowrap}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(272px,300px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}
+.rail>*{scroll-snap-align:start}
+.morecard{border:1px dashed var(--line);border-radius:18px;background:none;font:700 18px/1.2 Unbounded,sans-serif;color:var(--sig);cursor:pointer;min-height:200px}
+.techchip{display:inline-flex;gap:10px;align-items:center;margin-top:24px;padding:6px 8px 6px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.techchip button{min-width:36px;min-height:36px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+.gridall{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:16px;padding:28px 0}
+@media(max-width:760px){.thead{grid-template-columns:1fr}}
+</style>
+<main class="wrap" style="padding-inline:max(5vw,16px)">
+ <div id="out"></div>
+ <p id="empty" hidden style="padding:60px 0;color:var(--mut)">Ничего не нашлось. Сбрось нишу или поиск.</p>
+</main>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:transform .3s,box-shadow .3s}
+.card:hover{transform:translateY(-4px);box-shadow:0 16px 30px -18px rgb(0 0 0/.35)}
+.card.on{border-color:var(--sig);box-shadow:0 0 0 2px var(--sig) inset}
+.cov{position:relative;aspect-ratio:384/232;background:var(--line);overflow:hidden}
+.spr{position:absolute;inset:0;background-repeat:no-repeat;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.card:hover .spr{transform:scale(1.03)}
+.cov img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.sw{position:absolute;inset:0;display:flex}
+.sw i{display:block;height:100%}
+.sw b{position:absolute;left:14px;bottom:12px;right:14px;font:700 22px/1.05 Unbounded;mix-blend-mode:difference;color:#fff}
+.tag{position:absolute;top:10px;left:10px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.tag.t{background:var(--sig);color:var(--sig-ink)}
+.tag.auto{left:auto;right:10px;background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--mut);font-weight:500}
+.body{padding:14px 16px 6px;display:grid;gap:8px;flex:1}
+.body h3{font-size:17px;font-weight:700}
+.dom{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role{font-size:14px}.role em{font-style:normal;color:var(--mut)}.role b{font-weight:600}
+.note{font-size:14px;color:var(--mut);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.pbar{display:flex;height:34px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.pbar button{border:0;padding:0;cursor:copy;position:relative;min-width:10px;transition:flex-grow .35s cubic-bezier(.22,1,.36,1)}
+.pbar:hover button:hover{flex-grow:3!important}
+.pbar button span{position:absolute;inset:auto 4px 4px;font:600 10px/1 "JetBrains Mono",monospace;white-space:nowrap;overflow:hidden;opacity:0;transition:opacity .2s}
+.pbar button:hover span,.pbar button:focus-visible span{opacity:1}
+.plg{display:flex;flex-wrap:wrap;gap:2px 10px;font:11px "JetBrains Mono",monospace;color:var(--mut)}
+.plg small{font:inherit;color:var(--mut)}
+.copy{font-size:13px;margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--sig) 9%,transparent)}
+.copy em{font-style:normal;font-weight:600;color:var(--sig)}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.fonts{font-size:12px;color:var(--mut)}
+.act{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:8px}
+.act button,.act a{min-height:46px;border:0;background:none;font-weight:600;cursor:pointer;display:grid;place-items:center;text-decoration:none;color:inherit}
+.act a{border-left:1px solid var(--line)}
+.card.on .act button{background:var(--sig);color:var(--sig-ink)}
+</style>
+
+<style>
+.tray{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--ink);color:var(--bg);transform:translateY(110%);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.tray.show{transform:none}
+.tray .wrap{display:flex;gap:12px;align-items:center;padding:12px max(5vw,16px);flex-wrap:wrap}
+.picks{display:flex;gap:6px;flex:1;overflow-x:auto;align-items:center}
+@media(max-width:600px){.picks{display:none}}
+.picks span{flex:none;white-space:nowrap;font-size:13px;border:1px solid color-mix(in srgb,var(--bg) 30%,transparent);border-radius:999px;padding:4px 10px}
+.tray strong{white-space:nowrap}
+.warn{color:#FFB199;font-size:13px;white-space:nowrap}
+.btn{min-height:44px;border-radius:999px;border:1px solid currentColor;background:none;padding:0 18px;cursor:pointer;font-weight:600}
+.btn.main{background:var(--sig);border-color:var(--sig);color:var(--sig-ink)}
+</style>
+<div class="tray" id="tray" aria-live="polite">
+ <div class="wrap"><strong id="tn">В подборке 0</strong><div class="picks" id="picks"></div><span class="warn" id="warn"></span><button class="btn" id="clear">Очистить</button><button class="btn main" id="build">Собрать промпт</button></div>
+</div>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.55);display:none;place-items:center;padding:16px}
+.dlg.open{display:grid}
+.box{background:var(--card);color:var(--ink);border-radius:22px;width:min(920px,100%);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,32px);display:grid;gap:14px}
+.box h2{font-size:28px}
+.box p{margin:0;color:var(--mut)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fields label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.fields input,.fields select{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink)}
+#brief{width:100%;min-height:340px;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:14px;font:13px/1.6 "JetBrains Mono",monospace;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .btn{border-color:var(--line)}
+#ok{color:var(--sig);font-weight:600}
+.pe{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:16px}
+.pe select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px;font-size:15px}
+.peRows{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.peRow{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;gap:6px;align-items:center}
+.peRow input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--bg)}
+.peRow input[type=text],.peRow input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px;font:14px "JetBrains Mono",monospace;width:100%}
+@media(max-width:700px){.fields{grid-template-columns:1fr}}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dh">
+ <div class="box">
+  <h2 id="dh">Промпт для сайта</h2>
+  <p>Открой каждую ссылку и посмотри глазами: что не легло, убери из подборки. Впиши нишу и продукт, скопируй текст целиком и отдай Claude.</p>
+  <div class="fields">
+   <label>Ниша<input id="fN" placeholder="например, психолог для пар"></label>
+   <label>Что продаём<input id="fP" placeholder="например, консультации онлайн"></label>
+   <label>Ведущее движение<select id="fM"></select></label>
+  </div>
+  <label class="fields" style="grid-template-columns:1fr"><span style="font-size:13px;color:var(--mut)">Мир сайта, если уже придуман</span><input id="fW" placeholder="например, ночное небо и карта звёзд" style="min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink)"></label>
+  <div class="pe">
+   <div class="row"><b>Палитра с долями</b><label style="font-size:13px;color:var(--mut)">основа <select id="fPal"></select></label><span id="peSum" class="plg"></span></div>
+   <div class="pbar" id="peBar" style="height:56px;border-radius:14px"></div>
+   <div id="peRows" class="peRows"></div>
+  </div>
+  <textarea id="brief" spellcheck="false" aria-label="Готовый промпт"></textarea>
+  <div class="row"><button class="btn main" id="copy">Скопировать</button><button class="btn" id="close">Закрыть</button><span id="ok" aria-live="polite"></span></div>
+ </div>
+</div>
+
+<script src="data.js"></script>
+<script src="data2.js"></script>
+<script src="data3.js"></script>
+<script src="sprites.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T={};TECH.forEach(t=>T[t[0]]={id:t[0],g:t[1],n:t[2],d:t[3],w:t[4],x:t[5],m:!!t[6]});
+const CP=window.COPY||{};
+const S=SITES.map(r=>({id:r[0],n:r[1],u:r[2],src:r[3],ni:r[4],role:r[5],d:r[6],t:r[7].split(' ').filter(k=>T[k]),pal:r[8]?r[8].split(' ').map(p=>{const[c,v]=p.split(':');return{c,v:v?+v:null}}):[],f:r[9],shot:r[10],copy:r[11]||CP[r[0]]||'',auto:!!r[12]}));
+S.sort((a,b)=>(a.auto?1:0)-(b.auto?1:0));
+const shares=p=>{const def=[60,30,10,5];const raw=p.map((x,i)=>x.v??def[i]??5);const t=raw.reduce((a,b)=>a+b,0);return raw.map(v=>Math.round(v/t*100))};
+const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255};
+const palBar=s=>{const sh=shares(s.pal);const meas=s.pal.some(x=>x.v!=null);
+ return `<div class="pbar" role="group" aria-label="Палитра ${esc(s.n)}">${s.pal.map((x,i)=>`<button data-hex="${esc(x.c)}" style="flex:${sh[i]} 1 0;background:${esc(x.c)};color:${lum(x.c)>.55?'#111':'#fff'}" aria-label="${esc(x.c)} ${sh[i]}%, скопировать"><span>${esc(x.c)} ${sh[i]}%</span></button>`).join('')}</div>
+ <div class="plg">${s.pal.map((x,i)=>`<span>${esc(x.c)} ${sh[i]}%</span>`).join('')}<small>${meas?'доли замерены':'доли не замерены'}</small></div>`};
+const toast=m=>{let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1400)};
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+let st={view:'tech',src:'',ni:'',q:'',pick:[]};
+try{const s=JSON.parse(localStorage.getItem('ks-state')||'{}');if(Array.isArray(s.pick))st.pick=s.pick.filter(id=>S.some(x=>x.id===id))}catch(e){}
+const save=()=>{try{localStorage.setItem('ks-state',JSON.stringify({pick:st.pick}))}catch(e){}};
+
+/* шапка */
+$('#stats').innerHTML=`<span><b>${S.length}</b>сайтов</span><span><b>${TECH.length}</b>приёмов</span><span><b>${new Set(S.map(s=>s.ni)).size}</b>ниш</span>`;
+$('#fan').innerHTML=['#17150F','#FF4A1C','#C9B79C','#2F5DA8','#5E8A63','#F2C9D3','#BBDF5F'].map((c,i)=>`<i style="background:${c};transform:rotate(${(i-3)*4}deg)"></i>`).join('');
+const used=[...new Set(S.map(s=>s.ni))].sort((a,b)=>NICHES[a].localeCompare(NICHES[b],'ru'));
+$('#niche').innerHTML+=used.map(k=>`<option value="${k}">${esc(NICHES[k])}</option>`).join('');
+
+/* карточка */
+const cover=s=>{
+ const sp=s.shot&&window.SPR&&SPR[s.shot];
+ if(sp){const[C,R]=SPRG;return `<div class="spr" role="img" aria-label="Первый экран ${esc(s.n)}" style="background-image:url(sprites/s${sp[0]}.jpg);background-size:${C*100}% ${R*100}%;background-position:${(sp[1]/(C-1)*100).toFixed(4)}% ${(sp[2]/(R-1)*100).toFixed(4)}%"></div>`}
+ const p=s.pal.length?s.pal:[{c:'#17150F'},{c:'#F1ECE2'}];
+ const def=[60,30,10,5];const tot=p.reduce((a,x,i)=>a+(x.v??def[i]??5),0);
+ return `<div class="sw">${p.map((x,i)=>`<i style="background:${esc(x.c)};width:${((x.v??def[i]??5)/tot*100).toFixed(1)}%"></i>`).join('')}<b>${esc(s.n)}</b></div>`;
+};
+const card=s=>{const on=st.pick.includes(s.id);return `<article class="card${on?' on':''}" data-id="${esc(s.id)}">
+ <div class="cov">${cover(s)}<span class="tag ${s.src}">${s.src==='a'?'Awwwards':'Тильда'}</span>${s.auto?'<span class="tag auto" title="Описание собрано автоматически по тегам и палитре">автоописание</span>':''}</div>
+ <div class="body"><h3>${esc(s.n)}</h3><div class="dom">${esc(NICHES[s.ni])} / ${esc(host(s.u))}</div>
+ <div class="role"><em>берём отсюда:</em> <b>${esc(s.role)}</b></div><p class="note">${esc(s.d)}</p>
+ <div class="chips">${s.t.map(k=>`<span>${esc(T[k].n)}</span>`).join('')}</div>
+ ${s.copy?`<p class="copy"><em>Текст:</em> ${esc(s.copy)}</p>`:''}
+ ${s.pal.length?palBar(s):''}
+ ${s.f?`<div class="fonts">Шрифты: ${esc(s.f)}</div>`:''}</div>
+ <div class="act"><button data-take="${esc(s.id)}" aria-pressed="${on}">${on?'В подборке':'Взять'}</button><a href="${esc(s.u)}" target="_blank" rel="noopener">Открыть</a></div></article>`};
+
+/* фильтр */
+const match=s=>{
+ if(st.src==='a'||st.src==='t'){if(s.src!==st.src)return false}
+ if(st.src==='m'&&!s.t.some(k=>T[k].m))return false;
+ if(st.src==='r'&&s.auto)return false;
+ if(st.ni&&s.ni!==st.ni)return false;
+ if(st.tech&&!s.t.includes(st.tech))return false;
+ if(st.q){const q=st.q.toLowerCase();const hay=[s.n,s.u,s.role,s.d,s.copy,NICHES[s.ni],s.f,...s.t.map(k=>T[k].n)].join(' ').toLowerCase();if(!hay.includes(q))return false}
+ return true};
+function render(keep){if(!keep)window.__lim=120;
+ const list=S.filter(match);let h='';
+ if(st.view==='all'){const lim=window.__lim||120;h=`<div class="gridall">${list.slice(0,lim).map(card).join('')}</div>`+(list.length>lim?`<button class="loadmore" data-loadmore>Показать ещё ${Math.min(120,list.length-lim)} из ${list.length-lim} →</button>`:'')}
+ else{GROUPS.forEach(([g,gn])=>{let part='';TECH.filter(t=>t[1]===g).forEach(t=>{
+   if(st.src==='m'&&!t[6])return;const items=list.filter(s=>s.t.includes(t[0]));if(!items.length)return;
+   const more=items.length>18?`<button class="morecard" data-showtech="${t[0]}">Все ${items.length} ${pl(items.length)} →</button>`:'';
+   part+=`<section class="tsec" id="t-${t[0]}"><div class="thead"><h2>${esc(t[2])}</h2><p>${esc(t[3])} <b>${esc(t[4])}</b></p><span class="n">${items.length} ${pl(items.length)}</span><div class="nums">${esc(t[5])}</div></div><div class="rail">${items.slice(0,18).map(card).join('')}${more}</div></section>`});
+  if(part)h+=`<h2 class="grp">${esc(gn)}</h2>${part}`})}
+ if(st.view==='all'&&st.tech)h=`<div class="techchip">Приём: <b>${esc(T[st.tech].n)}</b> <button data-cleartech aria-label="Сбросить приём">✕</button></div>`+h;
+ $('#out').innerHTML=h;$('#empty').hidden=!!list.length;
+ $('#count').textContent=`${list.length} из ${S.length}`;tray()}
+const pl=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'пример':a>=2&&a<=4&&(b<12||b>14)?'примера':'примеров'};
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-loadmore]')){const y=scrollY;window.__lim=(window.__lim||120)+120;render(true);scrollTo(0,y)}});
+/* подборка */
+function tray(){const n=st.pick.length;$('#tray').classList.toggle('show',n>0);$('#tn').textContent=`В подборке ${n}`;
+ $('#picks').innerHTML=st.pick.map(id=>`<span>${esc(S.find(s=>s.id===id).n)}</span>`).join('');
+ $('#warn').textContent=n>6?'Больше шести рефов — уже каша':''}
+function toggle(id){const i=st.pick.indexOf(id);i<0?st.pick.push(id):st.pick.splice(i,1);save();
+ document.querySelectorAll(`.card[data-id="${CSS.escape(id)}"]`).forEach(c=>{const on=st.pick.includes(id);c.classList.toggle('on',on);const b=c.querySelector('[data-take]');b.textContent=on?'В подборке':'Взять';b.setAttribute('aria-pressed',on)});tray()}
+
+/* промпт */
+const GEN='контейнер 1200–1440px / отступ секций 96–160px / зазор сетки 16–24px / кнопки от 44px / длительности 0.3s, 0.6s, 0.9s / кривая cubic-bezier(0.22, 1, 0.36, 1)';
+function motions(){const sel=st.pick.map(id=>S.find(s=>s.id===id));const seen=[];sel.forEach(s=>s.t.forEach(k=>{if(T[k].m&&!seen.includes(k))seen.push(k)}));return seen}
+function fillMotion(){const ms=motions();const cur=$('#fM').value;
+ $('#fM').innerHTML=(ms.length?ms:['reveal']).map(k=>`<option value="${k}">${esc(T[k].n)}</option>`).join('');
+ if(ms.includes(cur))$('#fM').value=cur}
+function brief(){
+ const sel=st.pick.map(id=>S.find(s=>s.id===id));const N=$('#fN').value.trim()||'<впиши нишу>',P=$('#fP').value.trim()||'<впиши, что продаём>',W=$('#fW').value.trim();
+ const lead=$('#fM').value;const ms=motions().filter(k=>k!==lead);
+ let L=[`Собери сайт. Ниша: ${N}. Продукт: ${P}.`,W?`Мир сайта: ${W}. Держи этот образ в каждом экране: в цвете, шрифте, картинках и словах.`:`Мир сайта: придумай один образ из жизни этой ниши, как сеттинг фильма, покажи мне его одной фразой и держи во всём.`,'',
+ 'Референсы. С каждого бери только указанную роль и собирай из них новый сайт, не копию ни одного:'];
+ sel.forEach((s,i)=>{L.push(`${i+1}. ${s.n} — ${s.u}`,`   берём: ${s.role}. ${s.d}`,`   приёмы: ${s.t.map(k=>T[k].n).join(' / ')}`)});
+ L.push('',`Ведущее движение, одно на весь сайт:`,`— ${T[lead].n}. ${T[lead].d} Числа: ${T[lead].x}`);
+ L.push(ms.length?`Если под него нет материала (видео, 3D, второго плана), возьми следующий: ${ms.map(k=>T[k].n).join(', ')}. Скажи мне, на что заменил.`:`Если под него нет материала, предложи замену и скажи мне, на что заменил.`);
+ const rest=[];sel.forEach(s=>s.t.forEach(k=>{if(!T[k].m&&!rest.includes(k))rest.push(k)}));
+ if(rest.length){L.push('','Композиция, шрифт и материал:');rest.forEach(k=>L.push(`— ${T[k].n}. ${T[k].d} Числа: ${T[k].x}`))}
+ const pals=sel.filter(s=>s.pal.length);
+ L.push('','Палитра с долями площади:');
+ if(PE.length){const base=S.find(s=>s.id===peBase);const sum=PE.reduce((a,x)=>a+x.v,0)||1;
+  const sat=h=>{const n=parseInt(h.slice(1),16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);return mx===0?0:(mx-mn)/mx};
+  const top=PE.map((x,i)=>i).sort((a,b)=>PE[b].v-PE[a].v)[0];
+  const acc=PE.map((x,i)=>i).filter(i=>i!==top&&PE[i].v/sum<=.16).sort((a,b)=>sat(PE[b].c)-sat(PE[a].c))[0];
+  const role=i=>i===top?'фон':i===acc?'акцент':'поддержка';
+  L.push(`— основа${base?' из '+base.n:''}: `+PE.map((x,i)=>`${x.c} ${Math.round(x.v/sum*100)}% (${role(i)})`).join(' / '));
+  pals.filter(s=>s.id!==peBase).forEach(s=>L.push(`— запасные цвета из ${s.n}: ${s.pal.map(x=>x.c).join(' / ')}`))}
+ else L.push('— подбери три цвета из мира сайта: фон 60% / второй 30% / акцент 10%.');
+ L.push('Перед вёрсткой покажи мне палитру отдельной строкой с долями, чтобы я мог их поправить.');
+ const fonts=sel.filter(s=>s.f).map(s=>`${s.f} (${s.n})`);
+ L.push('','Шрифты:',fonts.length?`— в рефах: ${fonts.join('; ')}.`:'— в рефах шрифты не измерены.','— подбери пару под мир сайта, а не по умолчанию: обе с кириллицей, не больше двух гарнитур, контраст заголовка к тексту от ×6.');
+ const cps=sel.filter(s=>s.copy);
+ L.push('','Тексты (копирайтинг учим у этих сайтов, это обязательно):');
+ cps.forEach(s=>L.push(`— у ${s.n}: ${s.copy}`));
+ L.push('— Первый экран: заголовок = что + для кого или где + одна конкретная деталь (число, год, минуты, место); подзаголовок объясняет, что получит человек, глаголами или проверяемыми фактами; кнопка = глагол + объект («Забронировать корт», «Рассчитать стоимость»), не «Подробнее».',
+ '— Если заголовок образный (имя, метафора), расшифровка стоит тут же, на первом экране.',
+ '— Заголовки разделов — аргументы, а не рубрики: прочитанные подряд, они рассказывают, почему купить. Вместо «Преимущества» — утверждение.',
+ '— У каждой цифры подпись-смысл и, где можно, источник. На первом экране одна сильная цифра.',
+ '— Голос из мира сайта: слова мира в кнопках, заголовках разделов и микротекстах. Финальный экран повторяет обещание и зовёт к тому же действию.',
+ '— Без штампов («индивидуальный подход», «команда профессионалов», «качественно и в срок») и без выдуманных фактов: чего не знаешь, спроси у меня.');
+ L.push('','Числа, на которых держится уровень:',`— ${GEN}`);
+ L.push('','Правила:','— Ни один элемент не налезает на другой: текст не заходит на фото, кнопки, QR-коды и соседние блоки. Проверь каждый экран на ширине 1440, 768 и 375.','— Приёмы и композицию бери с рефов, тексты, фото и логотипы только свои.','— Пиши по-человечески, без штампов и воды. Не обещай того, чего у продукта нет.','— Движение выключается при prefers-reduced-motion, сайт остаётся понятным без него.');
+ $('#brief').value=L.join('\n')}
+let PE=[],peBase='';
+function peLoad(id){const s=S.find(x=>x.id===id);peBase=id;if(!s){PE=[];return}const sh=shares(s.pal);PE=s.pal.map((x,i)=>({c:x.c.toLowerCase(),v:sh[i]}))}
+function peDraw(){const sum=PE.reduce((a,x)=>a+x.v,0);
+ $('#peBar').innerHTML=PE.map(x=>`<button data-hex="${esc(x.c)}" style="flex:${Math.max(x.v,1)} 1 0;background:${esc(x.c)};color:${lum(x.c)>.55?'#111':'#fff'}"><span style="opacity:1">${esc(x.c)} ${x.v}%</span></button>`).join('');
+ $('#peSum').textContent=sum===100?'сумма 100%':`сумма ${sum}% — в промпте доли пересчитаются до 100`;
+ if(!$('#peRows').dataset.k||$('#peRows').dataset.k!==peBase+PE.length){$('#peRows').dataset.k=peBase+PE.length;
+  $('#peRows').innerHTML=PE.map((x,i)=>`<div class="peRow"><input type="color" value="${esc(x.c)}" data-i="${i}" data-f="c" aria-label="Цвет ${i+1}"><input type="text" value="${esc(x.c)}" data-i="${i}" data-f="h" aria-label="HEX ${i+1}"><input type="number" min="0" max="100" value="${x.v}" data-i="${i}" data-f="v" aria-label="Доля ${i+1}, %"></div>`).join('')}}
+function peFill(){const sel=st.pick.map(id=>S.find(s=>s.id===id)).filter(s=>s.pal.length);
+ $('#fPal').innerHTML=sel.map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('')||'<option value="">нет палитр</option>';
+ if(!sel.some(s=>s.id===peBase)){const b=sel.find(s=>s.pal.some(x=>x.v!=null))||sel[0];peLoad(b?b.id:'')}
+ $('#fPal').value=peBase;$('#peRows').dataset.k='';peDraw()}
+function openDlg(){if(!st.pick.length)return;fillMotion();peFill();brief();$('#dlg').classList.add('open');$('#ok').textContent='';$('#fN').focus()}
+function closeDlg(){$('#dlg').classList.remove('open');$('#build').focus()}
+
+/* события */
+$('#fPal').addEventListener('change',e=>{peLoad(e.target.value);$('#peRows').dataset.k='';peDraw();brief()});
+$('#peRows').addEventListener('input',e=>{const i=+e.target.dataset.i,f=e.target.dataset.f;if(isNaN(i))return;
+ if(f==='v')PE[i].v=Math.max(0,Math.min(100,+e.target.value||0));
+ else{let v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(v)){v=(v[0]==='#'?v:'#'+v).toLowerCase();PE[i].c=v;const row=e.target.parentElement;if(f==='c')row.querySelector('[data-f=h]').value=v;else row.querySelector('[data-f=c]').value=v}}
+ peDraw();brief()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(b)toggle(b.dataset.take);
+ const mt=e.target.closest('[data-showtech]');if(mt){st.tech=mt.dataset.showtech;st.view='all';document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view==='all'));render();scrollTo({top:$('main').offsetTop-80})}
+ if(e.target.closest('[data-cleartech]')){st.tech='';render()}
+ const hx=e.target.closest('[data-hex]');if(hx){const h=hx.dataset.hex;navigator.clipboard?.writeText(h).then(()=>toast(h+' скопирован'),()=>toast(h))}
+ const v=e.target.closest('[data-view]');if(v){st.view=v.dataset.view;if(st.view==='tech')st.tech='';document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===v));render()}
+ const s=e.target.closest('[data-src]');if(s){st.src=s.dataset.src;document.querySelectorAll('[data-src]').forEach(x=>x.setAttribute('aria-pressed',x===s));render()}});
+$('#niche').addEventListener('change',e=>{st.ni=e.target.value;render()});
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=e.target.value.trim();render()},150)});
+$('#clear').addEventListener('click',()=>{st.pick=[];save();render()});
+$('#build').addEventListener('click',openDlg);$('#close').addEventListener('click',closeDlg);
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('open'))closeDlg()});
+['#fN','#fP','#fW'].forEach(id=>$(id).addEventListener('input',brief));$('#fM').addEventListener('change',brief);
+$('#copy').addEventListener('click',async()=>{const t=$('#brief').value;
+ try{await navigator.clipboard.writeText(t);$('#ok').textContent='Скопировано'}catch(e){$('#brief').select();$('#ok').textContent='Выделил текст: нажми Ctrl+C'}});
+render();
+}
+</script>
+</body>
+</html>
